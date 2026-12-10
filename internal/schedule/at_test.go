@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -17,6 +18,10 @@ func TestParseTimes(t *testing.T) {
 		if _, err := ParseTimes(bad); err == nil {
 			t.Errorf("ParseTimes(%q) succeeded, want error", bad)
 		}
+	}
+	_, err = ParseTimes("09:00,13:30,")
+	if err == nil || !strings.Contains(err.Error(), `"09:00,13:30,"`) {
+		t.Errorf("trailing comma: %v", err)
 	}
 }
 
@@ -51,6 +56,14 @@ func TestParseDays(t *testing.T) {
 		if _, err := ParseDays(bad); err == nil {
 			t.Errorf("ParseDays(%q) succeeded, want error", bad)
 		}
+	}
+	_, err := ParseDays("mon-")
+	if err == nil || !strings.Contains(err.Error(), `"mon-"`) {
+		t.Errorf("broken range: %v", err)
+	}
+	_, err = ParseDays("mon,wed,")
+	if err == nil || !strings.Contains(err.Error(), `"mon,wed,"`) {
+		t.Errorf("trailing comma: %v", err)
 	}
 }
 

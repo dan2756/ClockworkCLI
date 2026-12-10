@@ -375,6 +375,10 @@ at 08:00 tues ./x.sh
 at 08:00 Mon-Thurs ./x.sh
 at 09:00 fridays ./backup.sh
 at 09:00 Sundays ./x.sh
+at 09:00 mon- ./x.sh
+at 09:00 mon--fri ./x.sh
+at 09:00,13:30, ./x.sh
+at 09:00 mon,wed, ./x.sh
 `
 	_, err := Parse(strings.NewReader(src))
 	var list ErrorList
@@ -392,6 +396,10 @@ at 09:00 Sundays ./x.sh
 		`at: invalid day "Thurs"`,
 		`at: invalid day "fridays"`,
 		`at: invalid day "Sundays"`,
+		`at: invalid day "mon-"`,
+		`at: invalid day "mon--fri"`,
+		`at: invalid time "09:00,13:30,"`,
+		`at: empty item in list "mon,wed,"`,
 	}
 	if len(list) != len(want) {
 		t.Fatalf("got %d errors, want %d: %v", len(list), len(want), list)
