@@ -168,6 +168,24 @@ func TestExecDoesNotWaitForBackgroundProcesses(t *testing.T) {
 	}
 }
 
+func TestElapsed(t *testing.T) {
+	tests := []struct {
+		in   time.Duration
+		want string
+	}{
+		{0, "0s"},
+		{400 * time.Microsecond, "400µs"},
+		{time.Millisecond, "1ms"},
+		{1500 * time.Millisecond, "1.5s"},
+		{90 * time.Second, "1m30s"},
+	}
+	for _, tt := range tests {
+		if got := elapsed(tt.in); got != tt.want {
+			t.Errorf("elapsed(%v) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
 func TestExecStartFailure(t *testing.T) {
 	o, _, _ := fixedOutput()
 	tk := task("nodir", "true")

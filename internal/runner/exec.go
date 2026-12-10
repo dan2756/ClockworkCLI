@@ -207,9 +207,12 @@ func RunOnce(ctx context.Context, t *taskfile.Task, run int, out *Output) error 
 	return err
 }
 
-// elapsed formats a run time with sensible precision.
+// elapsed formats a run time with sensible precision. Sub-millisecond
+// runs stay exact: rounding them to a millisecond prints "0s".
 func elapsed(d time.Duration) string {
 	switch {
+	case d < time.Millisecond:
+		return d.String()
 	case d < time.Second:
 		return d.Round(time.Millisecond).String()
 	case d < time.Minute:
