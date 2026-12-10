@@ -348,6 +348,60 @@ func TestLoadFollowsAnUnnamedTaskWhoseNameShifted(t *testing.T) {
 	s.wg.Wait()
 }
 
+func TestRemovedTaskDoesNotKeepRunCount(t *testing.T) {
+	ping := task("ping", "echo one")
+	s, f, _ := testScheduler(ping)
+	defer s.Kill()
+	s.tick(t0.Add(time.Minute))
+	expectRun(t, f, 1)
+	close(f.release)
+	s.wg.Wait()
+
+	if ch := s.Load(nil, t0.Add(2*time.Minute)); ch != (Changes{Removed: 1}) {
+		t.Fatalf("changes = %+v", ch)
+	}
+	if _, ok := s.state["ping"]; ok {
+		t.Fatal("removed task kept its run state")
+	}
+
+	s.Load([]*taskfile.Task{task("ping", "echo two")}, t0.Add(3*time.Minute))
+	s.tick(t0.Add(4 * time.Minute))
+	expectRun(t, f, 1)
+}
+
+func TestEditedTaskKeepsRunCount(t *testing.T) {
+	ping := task("ping", "echo one")
+	s, f, _ := testScheduler(ping)
+	defer s.Kill()
+	s.tick(t0.Add(time.Minute))
+	expectRun(t, f, 1)
+	close(f.release)
+	s.wg.Wait()
+
+	s.Load([]*taskfile.Task{task("ping", "echo two")}, t0.Add(2*time.Minute))
+	s.tick(t0.Add(3 * time.Minute))
+	expectRun(t, f, 2)
+}
+
+func TestRemovedRunningTaskStillBlocksItsName(t *testing.T) {
+	ping := task("ping", "echo one")
+	s, f, log := testScheduler(ping)
+	defer s.Kill()
+	s.tick(t0.Add(time.Minute))
+	expectRun(t, f, 1)
+
+	// Taken out of the file and put back while that run is still going.
+	s.Load(nil, t0.Add(2*time.Minute))
+	s.Load([]*taskfile.Task{task("ping", "echo two")}, t0.Add(3*time.Minute))
+	s.tick(t0.Add(4 * time.Minute))
+	expectNoRun(t, f)
+	if !strings.Contains(log.String(), "[ping] -- skipped: still running") {
+		t.Errorf("log:\n%s", log)
+	}
+	close(f.release)
+	s.wg.Wait()
+}
+
 func TestChangesString(t *testing.T) {
 	if got := (Changes{}).String(); got != "no changes" {
 		t.Errorf("got %q", got)
