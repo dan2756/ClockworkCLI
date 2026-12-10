@@ -139,6 +139,22 @@ func (s *Scheduler) Load(tasks []*taskfile.Task, now time.Time) Changes {
 			delete(s.state, name)
 		}
 	}
+	// Drop state for tasks that are gone and not running. Otherwise a
+	// later task that reuses the name inherits the old run count, and
+	// every name ever scheduled stays in the map.
+	live := make(map[string]struct{}, len(tasks))
+	for _, t := range tasks {
+		live[t.Name] = struct{}{}
+	}
+	for name, st := range s.state {
+		if _, ok := live[name]; ok {
+			continue
+		}
+		if st != nil && st.running {
+			continue
+		}
+		delete(s.state, name)
+	}
 	s.entries = entries
 	return ch
 }
