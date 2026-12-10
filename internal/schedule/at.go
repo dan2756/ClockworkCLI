@@ -57,7 +57,15 @@ func ParseDays(s string) (Days, error) {
 	}
 	var d Days
 	for _, part := range strings.Split(s, ",") {
+		if part == "" {
+			return 0, fmt.Errorf("empty item in list %q", s)
+		}
 		a, b, isRange := strings.Cut(part, "-")
+		// "mon-" and "mon--fri" are broken ranges. Report the whole
+		// piece rather than invalid day "" or invalid day "-fri".
+		if isRange && (a == "" || b == "" || strings.Contains(b, "-")) {
+			return 0, fmt.Errorf("invalid day %q", part)
+		}
 		lo, ok := dayIndex(a)
 		if !ok {
 			return 0, fmt.Errorf("invalid day %q", a)
@@ -106,6 +114,11 @@ type At struct {
 func ParseTimes(s string) ([]int, error) {
 	var out []int
 	for _, part := range strings.Split(s, ",") {
+		if part == "" {
+			// "09:00," and "09:00,,13:30" should name the whole list.
+			// The empty piece alone reads as invalid time "".
+			return nil, fmt.Errorf("invalid time %q (want HH:MM between 00:00 and 23:59)", s)
+		}
 		h, m, ok := strings.Cut(part, ":")
 		hh, okH := atoi(h)
 		mm, okM := atoi(m)

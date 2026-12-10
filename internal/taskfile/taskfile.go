@@ -263,7 +263,8 @@ func parseSchedule(lx *lexer, t *Task) error {
 // meantAsDays reports whether a word after an at time that is not a valid
 // day filter was still meant as one, rather than as the start of the
 // command: a list ("mon,wed,fryday"), "weekday" or "weekend", day names
-// cut short ("tues", "mon-thurs"), or a plural ("fridays").
+// cut short ("tues", "mon-thurs"), a plural ("fridays"), or a broken
+// range ("mon-", "mon--fri"). A word such as "friday-backup" is a command.
 func meantAsDays(w string) bool {
 	w = strings.ToLower(w)
 	if strings.ContainsFunc(w, func(r rune) bool { return (r < 'a' || r > 'z') && r != ',' && r != '-' }) {
@@ -272,12 +273,17 @@ func meantAsDays(w string) bool {
 	if strings.Contains(w, ",") || w == "weekday" || w == "weekend" {
 		return true
 	}
+	sawDay := false
 	for _, part := range strings.Split(w, "-") {
+		if part == "" {
+			continue
+		}
 		if !isDayPrefix(part) {
 			return false
 		}
+		sawDay = true
 	}
-	return true
+	return sawDay
 }
 
 // isDayPrefix reports whether s is the start of a day name, at least three
