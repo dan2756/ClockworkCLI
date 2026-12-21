@@ -107,7 +107,7 @@ func cmdList(args []string, stdout, stderr io.Writer) int {
 	for _, t := range tasks {
 		rel, abs := "never", ""
 		if next := t.Schedule.Next(t0); !next.IsZero() {
-			rel, abs = "in "+human(next.Sub(t0)), formatTime(next, false)
+			rel, abs = "in "+human(next.Sub(t0)), formatTime(displayNext(t.Schedule, next), false)
 		}
 		if _, ok := t.Schedule.(schedule.Every); ok {
 			rel += "*"
@@ -143,6 +143,23 @@ func survivePipeErrors() (undo func()) {
 	c := make(chan os.Signal, 1)
 	signal.Notify(c, syscall.SIGPIPE)
 	return func() { signal.Stop(c) }
+}
+
+// displayNext drops clock digits finer than the schedule itself. Every.Next
+// keeps the nanoseconds of time.Now, so list and next would otherwise print
+// them for every 5m and every 250ms.
+func displayNext(s schedule.Schedule, t time.Time) time.Time {
+	e, ok := s.(schedule.Every)
+	if !ok || t.IsZero() {
+		return t
+	}
+	switch {
+	case e.Interval%time.Second == 0:
+		return t.Truncate(time.Second)
+	case e.Interval%time.Millisecond == 0:
+		return t.Truncate(time.Millisecond)
+	}
+	return t
 }
 
 // formatTime prints a fire time, with seconds and fractions only when they
@@ -245,7 +262,7 @@ Prints the next fire times of a cron expression or any task file schedule:
 		if t = sched.Next(t); t.IsZero() {
 			break
 		}
-		fmt.Fprintf(stdout, "%s  in %s\n", formatTime(t, true), human(t.Sub(t0)))
+		fmt.Fprintf(stdout, "%s  in %s\n", formatTime(displayNext(sched, t), true), human(t.Sub(t0)))
 	}
 	return exitOK
 }
