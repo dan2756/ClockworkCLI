@@ -15,6 +15,7 @@ package taskfile
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -79,7 +80,8 @@ func Parse(r io.Reader) ([]*Task, error) {
 	)
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for n := 1; sc.Scan(); n++ {
+	n := 1
+	for ; sc.Scan(); n++ {
 		text := sc.Text()
 		if n == 1 {
 			// A UTF-8 BOM is not a schedule. Editors that save one used
@@ -99,7 +101,13 @@ func Parse(r io.Reader) ([]*Task, error) {
 		tasks = append(tasks, t)
 	}
 	if err := sc.Err(); err != nil {
-		return nil, err
+		if errors.Is(err, bufio.ErrTooLong) {
+			// Other parse errors name the line. A line past the scanner
+			// limit used to come back as a bare "token too long".
+			errs = append(errs, &Error{Line: n, Msg: "line too long"})
+		} else {
+			return nil, err
+		}
 	}
 	if dups := assignNames(tasks); len(dups) > 0 {
 		errs = append(errs, dups...)

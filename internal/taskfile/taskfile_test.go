@@ -11,6 +11,18 @@ import (
 	"github.com/dan2756/cronlite/internal/schedule"
 )
 
+func TestParseLineTooLong(t *testing.T) {
+	src := "every 1m true\n" + "every 1m " + strings.Repeat("x", 1024*1024) + "\n"
+	tasks, err := Parse(strings.NewReader(src))
+	var list ErrorList
+	if !errors.As(err, &list) || len(list) != 1 || list[0].Line != 2 || list[0].Msg != "line too long" {
+		t.Fatalf("err = %v", err)
+	}
+	if len(tasks) != 1 || tasks[0].Name != "true" {
+		t.Fatalf("parsed tasks = %+v", tasks)
+	}
+}
+
 func TestParseLeadingBOM(t *testing.T) {
 	tasks, err := Parse(strings.NewReader("\ufeff# header\n\nevery 1m ./sync.sh\n"))
 	if err != nil {

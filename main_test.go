@@ -63,6 +63,15 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+func TestCheckLineTooLong(t *testing.T) {
+	path := writeTasks(t, "every 1m true\n"+strings.Repeat("x", 1024*1024+1)+"\n")
+	code, _, stderr := runCLI("check", "-f", path)
+	want := path + ":2: line too long\n"
+	if code != exitFail || stderr != want {
+		t.Errorf("code %d, stderr %q, want %q", code, stderr, want)
+	}
+}
+
 func TestCheckMissingFile(t *testing.T) {
 	code, _, stderr := runCLI("check", "-f", filepath.Join(t.TempDir(), "nope.txt"))
 	if code != exitFail || !strings.Contains(stderr, "no such file") {
