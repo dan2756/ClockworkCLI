@@ -285,12 +285,13 @@ func parseTime(s string, loc *time.Location) (time.Time, error) {
 			continue
 		}
 		// Spring-forward gaps have no such clock reading. ParseInLocation
-		// still returns a time, but it is a different reading (an hour
-		// earlier in America/New_York), so next would start from the wrong
-		// instant. A repeated hour keeps the reading it was given. So does
-		// a looser spelling of a real time, such as "9:00", which formats
-		// back as "09:00".
-		if t.Format(layout) != s && !sameClockReading(t, layout, s) {
+		// still returns a time, but it is a different reading, so next
+		// would start from the wrong instant. Compare the reading itself:
+		// a date-only value formats back as the same day even when
+		// midnight was skipped and the clock landed on 01:00. A repeated
+		// hour keeps the reading it was given. So does a looser spelling
+		// of a real time, such as "9:00".
+		if !sameClockReading(t, layout, s) {
 			return time.Time{}, fmt.Errorf("%s does not exist in %s (daylight saving time gap)", s, loc)
 		}
 		// A repeated hour happens twice. ParseInLocation returns one of
