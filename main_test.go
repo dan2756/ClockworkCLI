@@ -344,6 +344,51 @@ func TestNextFromDSTGap(t *testing.T) {
 	}
 }
 
+func TestNextFromDateOnlyDSTGap(t *testing.T) {
+	// Date-only --from means midnight. In Asia/Beirut, 2026-03-29 00:00
+	// does not exist: clocks jump to 01:00. ParseInLocation still returns
+	// 01:00 on that same date, and the date-only layout formats back as
+	// 2026-03-29, so next used to start an hour late. Writing 00:00 was
+	// already rejected.
+	beirut, err := time.LoadLocation("Asia/Beirut")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixClock(t, time.Date(2026, 3, 29, 12, 0, 0, 0, beirut))
+	code, stdout, stderr := runCLI("next", "@daily", "--from", "2026-03-29", "-n", "1")
+	if code != exitUsage || !strings.Contains(stderr, "2026-03-29 does not exist in Asia/Beirut") {
+		t.Errorf("beirut date-only: code %d, stderr %q", code, stderr)
+	}
+	if stdout != "" {
+		t.Errorf("beirut date-only wrote %q", stdout)
+	}
+	code, _, stderr = runCLI("next", "@daily", "--from", "2026-03-29 00:00", "-n", "1")
+	if code != exitUsage || !strings.Contains(stderr, "2026-03-29 00:00 does not exist in Asia/Beirut") {
+		t.Errorf("beirut midnight: code %d, stderr %q", code, stderr)
+	}
+
+	// A date whose midnight exists is still a valid start.
+	code, stdout, stderr = runCLI("next", "@daily", "--from", "2026-03-30", "-n", "1")
+	if code != exitOK || !strings.Contains(stdout, "Tue 2026-03-31 00:00 EEST") {
+		t.Errorf("day after jump: code %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+
+	// America/Santiago maps the missing midnight onto the previous date,
+	// so date-only was already rejected. Keep that.
+	santiago, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixClock(t, time.Date(2025, 9, 7, 12, 0, 0, 0, santiago))
+	code, stdout, stderr = runCLI("next", "@daily", "--from", "2025-09-07", "-n", "1")
+	if code != exitUsage || !strings.Contains(stderr, "2025-09-07 does not exist in America/Santiago") {
+		t.Errorf("santiago date-only: code %d, stderr %q", code, stderr)
+	}
+	if stdout != "" {
+		t.Errorf("santiago date-only wrote %q", stdout)
+	}
+}
+
 func TestNextFromRepeatedHour(t *testing.T) {
 	berlin, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {
